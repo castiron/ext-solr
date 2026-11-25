@@ -421,12 +421,22 @@ class SearchResultSetService
      */
     public function getDocumentById($documentId)
     {
+        // Enforce the same siteHash and frontend user access filters as the regular search path
+        // (CVE-2026-56093, backported from EXT:solr 11.2.8)
+        $requestedPageId = isset($GLOBALS['TSFE']) ? (int)$GLOBALS['TSFE']->id : 0;
+        $groupList = isset($GLOBALS['TSFE']) ? (string)$GLOBALS['TSFE']->gr_list : '0,-1';
         /* @var $query Query */
-        $query = GeneralUtility::makeInstance(Query::class, /** @scrutinizer ignore-type */ $documentId);
-        $query->setQueryFields(QueryFields::fromString('id'));
+        $query = $this->queryBuilder->newSearchQuery($documentId)
+            ->useQueryFields(QueryFields::fromString('id'))
+            ->useSiteHashFromTypoScript($requestedPageId)
+            ->useUserAccessGroups(explode(',', $groupList))
+            ->getQuery();
         $response = $this->search->search($query, 0, 1);
         $parsedData = $response->getParsedData();
         $resultDocument = isset($parsedData->response->docs[0]) ? $parsedData->response->docs[0] : null;
+        if ($resultDocument === null) {
+            throw new \UnexpectedValueException('The requested document was not found.', 1750684800);
+        }
 
         return $this->searchResultBuilder->fromApacheSolrDocument($resultDocument);
     }

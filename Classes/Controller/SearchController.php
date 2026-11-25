@@ -175,6 +175,9 @@ class SearchController extends AbstractBaseController
             $this->view->assign('document', $document);
         } catch (SolrUnavailableException $e) {
             $this->handleSolrUnavailable();
+        } catch (\UnexpectedValueException $e) {
+            // Unknown or inaccessible documents (CVE-2026-56093, backported from EXT:solr 11.2.8)
+            $GLOBALS['TSFE']->pageNotFoundAndExit($e->getMessage());
         }
     }
 
