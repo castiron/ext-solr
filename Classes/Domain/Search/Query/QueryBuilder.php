@@ -177,15 +177,18 @@ class QueryBuilder {
     public function buildSuggestQuery(string $queryString, array $additionalFilters, int $requestedPageId, string $groupList) : SuggestQuery
     {
         $this->newSuggestQuery($queryString)
-            ->useFiltersFromTypoScript()
-            ->useSiteHashFromTypoScript($requestedPageId)
-            ->useUserAccessGroups(explode(',', $groupList));
+            ->useFiltersFromTypoScript();
 
         $this->queryToBuild->setOmitHeader();
 
         if (!empty($additionalFilters)) {
             $this->useFilterArray($additionalFilters);
         }
+
+        // Applied after the request-provided filters, so a named "siteHash" or "accessFilter"
+        // entry from the request cannot replace them (CVE-2026-56094, backported from EXT:solr 11.2.8)
+        $this->useSiteHashFromTypoScript($requestedPageId)
+            ->useUserAccessGroups(explode(',', $groupList));
 
         return $this->queryToBuild;
     }
