@@ -39,8 +39,26 @@ class TranslateViewHelper extends CoreTranslateViewHelper
     {
         $result = parent::render();
         $result = self::replaceTranslationPrefixesWithAtWithStringMarker($result);
-        $result = vsprintf($result, $this->arguments['arguments']);
+        $result = self::formatLikePhp7($result, $this->arguments['arguments']);
         return $result;
+    }
+
+    /**
+     * vsprintf() as it behaved on PHP 7: a null argument list counts as empty,
+     * and a format with more placeholders than arguments gives an empty string.
+     * PHP 8 throws a TypeError or ValueError for those instead.
+     *
+     * @param string|null $format
+     * @param array|null $arguments
+     * @return string
+     */
+    protected static function formatLikePhp7($format, $arguments)
+    {
+        try {
+            return vsprintf((string)$format, (array)$arguments);
+        } catch (\ValueError $e) {
+            return '';
+        }
     }
 
     /**
@@ -58,7 +76,7 @@ class TranslateViewHelper extends CoreTranslateViewHelper
     {
         $result = LocalizationUtility::translate($id, $extensionName, $arguments, $languageKey, $alternativeLanguageKeys);
         $result = self::replaceTranslationPrefixesWithAtWithStringMarker($result);
-        $result = vsprintf($result, $arguments['arguments']);
+        $result = self::formatLikePhp7($result, $arguments['arguments']);
         return $result;
     }
 
